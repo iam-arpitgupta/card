@@ -143,8 +143,8 @@ const DATA = {
   familyGroups: [
     { title: "Vineet", members: "Anup-Sonika Gupta, Arpit Gupta" },
     { title: "Swagatatur", members: "Kamal-Sadhna, Smt. Rajni, Yogendra-Anuradha, Virendra-Prachi" },
-    { title: "Vishesh Agrah", members: "Darshika-Rohit, Shreya-Ankit, Priya-Ayush, Pratiksha-Divy, Aryan, Satvik, Anvesha, Rudvik, Prisha" },
-    { title: "Nanihal Paksh", members: "Smt. Naval Kanjolia, Pradeep-Antima, Deepti-Neeraj, Priyansh, Iti, Arya, Granth & entire Kanjolia family" }
+    { title: "Vishesh Agrah", members: "Darshika-Rohit, Shreya-Ankit, Priya-Ayush, Pratiksha-Divy, Aryan, Satvic, Anvesha, Rudvik, Prisha" },
+    { title: "Nanihal Paksh", members: "Smt. Naval Kanjolia, Pradeep-Antima, Deepti-Neeraj, Priyansh, Iti, Arya, Granth" }
   ],
   story: "", photos: [], notes: [],
   rsvp: { whatsapp: "", by: "" },
@@ -441,45 +441,61 @@ if (DATA.music) {
   const audio = document.createElement("audio");
   audio.loop = true;
   audio.preload = "auto";
-  audio.autoplay = true;
   audio.playsInline = true;
   audio.setAttribute("playsinline", "");
+  audio.style.display = "none";
   audio.src = DATA.music;
+  document.body.append(audio);
+
   const btn = document.createElement("button");
   btn.className = "song"; btn.type = "button";
   btn.setAttribute("aria-label", "Play or pause music");
-  let userStopped = false;
+  let userStopped = false, playBusy = false;
   const syncBtn = () => {
     const playing = !audio.paused;
     btn.classList.toggle("playing", playing);
     btn.textContent = playing ? "❚❚" : "♪ Tap for Music";
   };
+  audio.addEventListener("play", syncBtn);
+  audio.addEventListener("pause", syncBtn);
   syncBtn();
-  const evs = ["pointerdown", "pointerup", "touchstart", "touchend", "mousedown", "click", "keydown"];
-  const cleanup = () => evs.forEach(ev => removeEventListener(ev, tryStart));
-  const tryStart = () => {
-    if (userStopped) { cleanup(); return; }
-    if (!audio.paused) { syncBtn(); cleanup(); return; }
+
+  const evs = ["touchend", "click", "keydown"];
+  const cleanup = () => evs.forEach(ev => document.removeEventListener(ev, onGesture));
+  const startAudio = () => {
+    if (playBusy || !audio.paused) return;
+    playBusy = true;
     const p = audio.play();
     if (p && p.then) {
-      p.then(() => { syncBtn(); cleanup(); }).catch(() => {});
+      p.then(() => { playBusy = false; syncBtn(); cleanup(); })
+       .catch(() => { playBusy = false; syncBtn(); });
+    } else {
+      playBusy = false;
+      syncBtn();
     }
+  };
+  const onGesture = e => {
+    if (userStopped) { cleanup(); return; }
+    if (e && (e.target === btn || btn.contains(e.target))) return;
+    startAudio();
   };
   btn.addEventListener("click", e => {
     e.stopPropagation();
-    if (audio.paused) { userStopped = false; audio.play().then(() => { syncBtn(); cleanup(); }).catch(() => {}); }
+    if (audio.paused) { userStopped = false; startAudio(); }
     else { userStopped = true; audio.pause(); syncBtn(); cleanup(); }
   });
   const hintBtn = $("hint");
   if (hintBtn) {
-    hintBtn.addEventListener("click", () => {
-      tryStart();
+    hintBtn.addEventListener("click", e => {
+      e.stopPropagation();
+      userStopped = false;
+      startAudio();
       window.scrollBy({ top: Math.round(window.innerHeight * 0.65), behavior: "smooth" });
     });
   }
-  evs.forEach(ev => addEventListener(ev, tryStart, { passive: true }));
+  evs.forEach(ev => document.addEventListener(ev, onGesture, { passive: true }));
   document.body.append(btn);
-  tryStart();
+  startAudio();
 }
 }
 </script>
